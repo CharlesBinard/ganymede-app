@@ -40,6 +40,8 @@ mod image;
 mod image_viewer;
 mod item;
 mod json;
+#[cfg(target_os = "macos")]
+mod macos_panel;
 mod notifications;
 mod oauth;
 mod pinned_guides;
@@ -158,6 +160,9 @@ pub fn run() {
             log_builder.build()
         });
 
+    #[cfg(target_os = "macos")]
+    let app = app.plugin(tauri_nspanel::init());
+
     #[cfg(not(debug_assertions))]
     let app = app.plugin(init_with_no_injection(&sentry_client));
 
@@ -203,6 +208,15 @@ pub fn run() {
 
         app.manage(http_client.clone());
         app.manage(WindowManager::new());
+
+        #[cfg(target_os = "macos")]
+        {
+            if let Some(main_window) = app.get_webview_window("main") {
+                if let Err(err) = macos_panel::convert_to_overlay_panel(&main_window) {
+                    error!("[Lib] failed to convert main window to overlay panel: {:?}", err);
+                }
+            }
+        }
 
         #[cfg(not(debug_assertions))]
         add_breadcrumb(Breadcrumb {
